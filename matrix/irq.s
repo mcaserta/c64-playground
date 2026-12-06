@@ -1,12 +1,16 @@
-; Raster IRQ: counts frames for the main loop and splits the charset so the
-; bottom text row (the status line) can use the plain, unmirrored charset.
+; Raster IRQ: counts frames for the main loop and splits the charset so two
+; text rows can use the plain, unmirrored charset: the message row (12) while
+; message mode is on, and the status row (24) while the status shows.
 ;
-; Two interrupts per frame:
-;   TOP_LINE   (below the text area)  -> main charset, frame counter++
-;   SPLIT_LINE (just before row 24)   -> status charset, if the status is on
+; Four interrupts per frame, in raster order:
+;   MSG_START  just before row 12    -> status charset, if a message is on
+;   MSG_END    row 12's last line    -> main charset
+;   STAT_START just before row 24    -> status charset, if the status is on
+;   TOP_LINE   below the text area   -> main charset, frame counter++
 ;
-; Row 24 starts at raster line 51 + 24 * 8 = 243. The kernal IRQ preamble plus
-; our code takes about one raster line, so trigger two lines early.
+; Text row r starts at raster line 51 + r * 8. The kernal IRQ preamble plus our
+; code takes about one raster line, so starts trigger two lines early, and
+; ends trigger on the row's 8th pixel line, which is blank in the font.
 
 irqvec          = $0314         ; kernal IRQ vector
 vicctl1         = $d011         ; bit 7 = raster compare bit 8
@@ -16,21 +20,28 @@ vicirq          = $d019         ; IRQ status, write 1s to acknowledge
 vicirqen        = $d01a         ; IRQ enable
 kernalirq_end   = $ea81         ; restore Y, X, A and RTI
 
+MSG_START       = 51 + 12 * 8 - 2      ; 145
+MSG_END         = 51 + 12 * 8 + 6      ; 153
+STAT_START      = 51 + 24 * 8 - 2      ; 241
 TOP_LINE        = 251
-SPLIT_LINE      = 241
 
 .export _irq_install, _irq_remove
 .export _frames, _d018_main, _d018_status, _status_on
+.import _msg_on                 ; rain.s
 
 .segment "DATA"
 
 _frames:        .byte 0         ; incremented once per frame
 _d018_main:     .byte $1c       ; $d018 for the rain (charset 1 at $3000)
-_d018_status:   .byte $1a       ; $d018 for the status row (charset 2 at $2800)
-_status_on:     .byte 0         ; non-zero: split to the status charset
-phase:          .byte 0         ; 0: next IRQ is TOP_LINE, 1: SPLIT_LINE
+_d018_status:   .byte $1a       ; $d018 for plain text (charset 2 at $2800)
+_status_on:     .byte 0         ; non-zero: split the status row
+phase:          .byte 0         ; which of the four lines fires next
 oldirq:         .word 0
 saved_d018:     .byte 0
+
+.segment "RODATA"
+
+nextline:       .byte MSG_END, STAT_START, TOP_LINE, MSG_START
 
 .segment "CODE"
 
@@ -46,12 +57,12 @@ _irq_install:
         sta     irqvec+1
         lda     charaddr        ; remember BASIC's charset for the exit
         sta     saved_d018
-        lda     #0
+        lda     #3              ; first interrupt: TOP_LINE
         sta     phase
         lda     #TOP_LINE
         sta     rasterln
         lda     vicctl1
-        and     #$7f            ; compare line < 256
+        and     #$7f            ; compare lines are all < 256
         sta     vicctl1
         lda     #$01            ; raster IRQ on
         sta     vicirqen
@@ -83,26 +94,41 @@ irq:
 
 @raster:
         sta     vicirq          ; acknowledge
-        lda     phase
-        bne     @split
+        ldx     phase
+        beq     @msgstart
+        dex
+        beq     @msgend
+        dex
+        beq     @statstart
 
-        lda     _d018_main      ; TOP_LINE
+        lda     _d018_main      ; 3: TOP_LINE
         sta     charaddr
         inc     _frames
-        lda     #SPLIT_LINE
-        sta     rasterln
-        lda     #1
-        sta     phase
-        jmp     kernalirq_end
+        jmp     @next
 
-@split:
-        lda     _status_on      ; SPLIT_LINE
-        beq     @nosplit
+@msgstart:                      ; 0
+        lda     _msg_on
+        beq     @next
         lda     _d018_status
         sta     charaddr
-@nosplit:
-        lda     #TOP_LINE
+        jmp     @next
+
+@msgend:                        ; 1
+        lda     _d018_main
+        sta     charaddr
+        jmp     @next
+
+@statstart:                     ; 2
+        lda     _status_on
+        beq     @next
+        lda     _d018_status
+        sta     charaddr
+
+@next:  ldx     phase
+        lda     nextline,x
         sta     rasterln
-        lda     #0
+        inx
+        txa
+        and     #$03
         sta     phase
         jmp     kernalirq_end

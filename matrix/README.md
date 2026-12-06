@@ -11,12 +11,16 @@
 | `A` | amber mode                  |
 | `G` | green mode                  |
 | `L` | lgbtq mode                  |
+| `M` | message mode on/off         |
 | `+` | faster                      |
 | `-` | slower                      |
 | `Q` | quit back to BASIC          |
 
 Each key shows the current mode, colours and speed on the bottom row for a
 couple of seconds.
+
+In message mode the rain gathers into a phrase on the middle row, holds it, lets
+it go and moves on to the next one. The phrases are in `phrases[]` in `main.c`.
 
 ## Build and run
 
