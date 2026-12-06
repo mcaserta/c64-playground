@@ -4,3 +4,8 @@ all: *.c *.s
 
 clean:
 	rm -rf *.o *.prg
+
+run: all
+	GSETTINGS_SCHEMA_DIR=/opt/homebrew/share/glib-2.0/schemas x64sc -autostartprgmode 1 matrix.prg
+
+.PHONY: all clean run

@@ -92,6 +92,7 @@ unsigned char randheadcolor() {
       }
   }
 
+  c = c >> 4;
   return c;
 }
 
@@ -188,7 +189,8 @@ int main(void) {
           drawglyph(comets[i].x, comets[i].y - comets[i].len - 1, ' ', COLOR_BLACK);
         }
         comets[i].y++;
-        if (comets[i].y == 40) {
+        // restart once the tail's last cell (row 24) has been erased
+        if (comets[i].y > 25 + comets[i].len) {
           comets[i].x = randcolumn();
           comets[i].y = 0;
           comets[i].cycles = randcycles();
