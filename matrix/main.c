@@ -5,6 +5,7 @@
 #include "init.h"
 #include "irq.h"
 #include "rain.h"
+#include "sound.h"
 
 #define TRUE 1
 
@@ -179,7 +180,11 @@ static void showstatus(void) {
   p = puttext(p, "  speed ");
   *p++ = '0' + (MAX_SPEED + 1 - speed); // higher is faster
   if (msgstate != MSG_OFF) {
-    puttext(p, "  msg");
+    p = puttext(p, "  msg");
+  }
+  if (*sound_name()) {
+    p = puttext(p, "  ");
+    puttext(p, sound_name());
   }
 
   rowlimit = STATUS_ROW;
@@ -232,7 +237,8 @@ int main(void) {
             msgstate = MSG_OFF;
           }
           break;
-        case 'q': restore(); return EXIT_SUCCESS;
+        case 's': sound_cycle(); break;
+        case 'q': sound_off(); restore(); return EXIT_SUCCESS;
       }
       showstatus();
     }
@@ -253,6 +259,7 @@ int main(void) {
 #endif
     rain_tick();
     msg_tick();
+    sound_tick();
 #ifdef DEBUG_RASTER
     VIC.bordercolor = COLOR_BLACK;
 #endif

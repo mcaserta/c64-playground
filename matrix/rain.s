@@ -14,6 +14,7 @@
 .export _rain_init, _rain_tick
 .export _displaymode, _palette, _rowlimit
 .export _msg_on, _msg_locked, _msgtext, _locked
+.export _heads
 .import _prng                   ; random.s: A = random byte, X = 0
 .importzp ptr1, ptr2, tmp1, tmp3, tmp4
 
@@ -69,6 +70,7 @@ cdelay:         .res NUM_COMETS ; ticks to wait before starting
 _msgtext:       .res COLS       ; message letters by column, 0 = none
 _locked:        .res COLS       ; non-zero: that message cell is locked
 _msg_locked:    .res 1          ; number of locked cells
+_heads:         .res 1          ; heads drawn on screen in the last tick
 
 .segment "CODE"
 
@@ -87,6 +89,8 @@ _rain_init:
 
 ; void rain_tick(void): advance every comet by one tick, then mutate tails
 _rain_tick:
+        lda     #0
+        sta     _heads
         ldx     #NUM_COMETS - 1
 @loop:  stx     idx
         lda     cdelay,x
@@ -199,6 +203,7 @@ sethead:
         sta     (ptr2),y
         lda     _palette + P_HEAD
         sta     (ptr1),y
+        inc     _heads
         ldx     idx
 @done:  rts
 

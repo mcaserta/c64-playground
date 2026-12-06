@@ -13,3 +13,5 @@ extern unsigned char msg_on;      // non-zero: heads lock message letters
 extern unsigned char msg_locked;  // number of locked cells
 extern unsigned char msgtext[40]; // letters by column (screen codes), 0 = none
 extern unsigned char locked[40];  // non-zero: that cell is locked
+
+extern unsigned char heads; // heads drawn on screen in the last tick

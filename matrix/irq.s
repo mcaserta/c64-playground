@@ -26,7 +26,7 @@ STAT_START      = 51 + 24 * 8 - 2      ; 241
 TOP_LINE        = 251
 
 .export _irq_install, _irq_remove
-.export _frames, _d018_main, _d018_status, _status_on
+.export _frames, _d018_main, _d018_status, _status_on, _ntsc
 .import _msg_on                 ; rain.s
 
 .segment "DATA"
@@ -35,6 +35,8 @@ _frames:        .byte 0         ; incremented once per frame
 _d018_main:     .byte $1c       ; $d018 for the rain (charset 1 at $3000)
 _d018_status:   .byte $1a       ; $d018 for plain text (charset 2 at $2800)
 _status_on:     .byte 0         ; non-zero: split the status row
+_ntsc:          .byte 0         ; non-zero: 60 Hz, count only 5 frames in 6
+ntscskip:       .byte 6
 phase:          .byte 0         ; which of the four lines fires next
 oldirq:         .word 0
 saved_d018:     .byte 0
@@ -103,7 +105,14 @@ irq:
 
         lda     _d018_main      ; 3: TOP_LINE
         sta     charaddr
-        inc     _frames
+        lda     _ntsc           ; on NTSC skip every 6th frame, so speeds and
+        beq     @count          ; timers match PAL's 50 Hz
+        dec     ntscskip
+        bne     @count
+        lda     #6
+        sta     ntscskip
+        jmp     @next
+@count: inc     _frames
         jmp     @next
 
 @msgstart:                      ; 0
