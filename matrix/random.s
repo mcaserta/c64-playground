@@ -17,5 +17,8 @@ _prng:  ; pseudo random number generator
 .export _prng
         lda     sidnsval        ; load a random value from SID noise generator
         eor     rasterln        ; perform an exclusive or with current raster line
+        ldx     #0              ; cc65 returns char in A with X = 0: the compiler
+                                ; may do math on A/X as a 16-bit int, and a stale
+                                ; X leaks into e.g. prng() >> 4
         rts                     ; register A is now holding a pseudo random number
 

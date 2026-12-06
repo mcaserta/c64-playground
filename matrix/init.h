@@ -3,3 +3,4 @@ extern void cdecl lcc2(void); // load custom charset 2
 
 void init(void); 
 
+void restore(void);
